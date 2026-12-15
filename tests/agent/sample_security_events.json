@@ -1,0 +1,11 @@
+
+[
+  {
+    "event_id": 4624,
+    "xml": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Security-Auditing\"/><EventID>4624</EventID><TimeCreated SystemTime=\"2026-12-15T11:49:05.000Z\"/><Computer>TEST-PC</Computer></System><EventData><Data Name=\"TargetUserName\">SYSTEM</Data><Data Name=\"LogonType\">5</Data><Data Name=\"IpAddress\">-</Data></EventData></Event>"
+  },
+  {
+    "event_id": 4625,
+    "xml": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Security-Auditing\"/><EventID>4625</EventID><TimeCreated SystemTime=\"2026-12-14T06:35:17.000Z\"/><Computer>TEST-PC</Computer></System><EventData><Data Name=\"TargetUserName\">testuser</Data><Data Name=\"LogonType\">2</Data><Data Name=\"IpAddress\">127.0.0.1</Data></EventData></Event>"
+  }
+]
