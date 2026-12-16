@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS devices (
     processor TEXT,
     agent_name VARCHAR(100) NOT NULL,
     agent_version VARCHAR(50) NOT NULL,
+    api_key_hash TEXT,
     status VARCHAR(20) NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'inactive', 'blocked')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -25,3 +26,4 @@ CREATE TABLE IF NOT EXISTS security_events (
     source_ip VARCHAR(45),
     received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+

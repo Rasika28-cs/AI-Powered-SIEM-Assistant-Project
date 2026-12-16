@@ -1,9 +1,8 @@
-
 const express = require("express");
+const deviceRoutes = require("./routes/deviceRoutes");
 
 const app = express();
 
-// Middleware to parse incoming JSON requests
 app.use(express.json());
 
 // Health check API
@@ -13,5 +12,8 @@ app.get("/api/health", (req, res) => {
         message: "SIEM Backend is running"
     });
 });
+
+// Device APIs
+app.use("/api/devices", deviceRoutes);
 
 module.exports = app;
