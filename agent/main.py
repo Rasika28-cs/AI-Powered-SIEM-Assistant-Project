@@ -8,6 +8,8 @@ from agent.collectors.windows_event_collector import (
     WindowsEventCollectorError
 )
 
+from agent.parsers.event_normalizer import normalize_events
+
 
 def main():
     # Initialize logger
@@ -35,20 +37,71 @@ def main():
 
     try:
         collector = WindowsEventCollector(max_events=20)
-        events = collector.collect_events()
+        raw_events = collector.collect_events()
 
-        logger.info("Collected %d Windows security events", len(events))
+        logger.info(
+            "Collected %d raw Windows security events",
+            len(raw_events)
+        )
 
-        print(f"Total Events Retrieved: {len(events)}")
+        print(f"Total Raw Events Retrieved: {len(raw_events)}")
 
-        for event in events:
+        # Normalize collected events
+        print("\n========== EVENT NORMALIZATION ==========")
+
+        normalization_result = normalize_events(raw_events)
+
+        normalized_events = normalization_result["events"]
+        normalization_errors = normalization_result["errors"]
+
+        logger.info(
+            "Successfully normalized %d events",
+            len(normalized_events)
+        )
+
+        logger.info(
+            "Event normalization errors: %d",
+            len(normalization_errors)
+        )
+
+        print(f"Normalized Events: {len(normalized_events)}")
+        print(f"Normalization Errors: {len(normalization_errors)}")
+
+        # Display normalized events
+        for event in normalized_events:
             print("\n------------------------------")
             print(f"Event ID: {event['event_id']}")
             print(f"Event Type: {event['event_type']}")
+            print(f"Event Category: {event['event_category']}")
             print(f"Timestamp: {event['timestamp']}")
-            print(f"Target User: {event['target_user']}")
-            print(f"Logon Type: {event['logon_type']}")
+            print(f"Username: {event['username']}")
             print(f"Source IP: {event['source_ip']}")
+            print(f"Computer: {event['computer']}")
+            print(f"Provider: {event['provider']}")
+            print(f"Logon Type: {event['logon_type']}")
+            print(f"Parsing Status: {event['parsing_status']}")
+
+            if event["parsing_warnings"]:
+                print("Parsing Warnings:")
+
+                for warning in event["parsing_warnings"]:
+                    print(f"  - {warning}")
+
+        # Display malformed event errors
+        if normalization_errors:
+            print("\n========== NORMALIZATION ERRORS ==========")
+
+            for error in normalization_errors:
+                logger.warning(
+                    "Event normalization failed at index %s: %s",
+                    error["index"],
+                    error["error"]
+                )
+
+                print(
+                    f"Event Index {error['index']}: "
+                    f"{error['error']}"
+                )
 
     except WindowsEventCollectorError as error:
         logger.error("Security event collection failed: %s", error)
