@@ -18,12 +18,23 @@ CREATE TABLE IF NOT EXISTS devices (
 CREATE TABLE IF NOT EXISTS security_events (
     id BIGSERIAL PRIMARY KEY,
     device_id UUID NOT NULL REFERENCES devices(device_id) ON DELETE CASCADE,
-    event_id INTEGER NOT NULL,
-    event_type VARCHAR(100) NOT NULL,
-    event_timestamp TIMESTAMPTZ NOT NULL,
+    event_id INTEGER,
+    event_type VARCHAR(100),
+    event_timestamp TIMESTAMPTZ,
     target_user VARCHAR(255),
-    logon_type VARCHAR(50),
+    logon_type INTEGER,
     source_ip VARCHAR(45),
-    received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+    received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
+    event_uid UUID NOT NULL UNIQUE,
+    schema_version VARCHAR(10) NOT NULL
+        CHECK (schema_version = '1.0'),
+    event_category VARCHAR(100),
+    computer VARCHAR(255),
+    provider TEXT,
+    source_os VARCHAR(100),
+    raw_event_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+    parsing_status VARCHAR(20) NOT NULL
+        CHECK (parsing_status IN ('success', 'partial', 'failed')),
+    parsing_warnings JSONB NOT NULL DEFAULT '[]'::jsonb
+);
