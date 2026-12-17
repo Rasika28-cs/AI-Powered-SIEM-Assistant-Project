@@ -227,4 +227,4 @@ const ingestEventBatch = async (req, res) => {
     }
 };
 
-module.exports = { ingestEventBatch };
+module.exports = { ingestEventBatch, validateEvent };
