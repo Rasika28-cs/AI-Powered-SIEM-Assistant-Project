@@ -1,5 +1,6 @@
 const express = require("express");
 const deviceRoutes = require("./routes/deviceRoutes");
+const eventRoutes = require("./routes/eventRoutes");
 
 const app = express();
 
@@ -15,5 +16,8 @@ app.get("/api/health", (req, res) => {
 
 // Device APIs
 app.use("/api/devices", deviceRoutes);
+
+// Event ingestion API
+app.use("/api/v1/events", eventRoutes);
 
 module.exports = app;
