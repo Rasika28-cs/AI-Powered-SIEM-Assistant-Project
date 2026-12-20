@@ -27,3 +27,7 @@ logs/
 .pytest_cache/
 .coverage
 htmlcov/
+
+
+# Local SIEM Agent identity
+agent/.device_id

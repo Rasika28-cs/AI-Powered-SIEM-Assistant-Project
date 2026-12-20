@@ -1,67 +1,88 @@
 
-"""Normalize raw Windows Security Event Log records."""
+"""
+Normalize raw Windows security events into a consistent SIEM event format.
 
+Day 4 additions:
+- Unique event UID
+- Schema version
+- Persistent device ID
+"""
+
+import uuid
 from datetime import datetime
 from typing import Any
 
+from agent.device_info import get_device_id
 
+
+# Windows Security Event IDs
 SUCCESS_EVENT_ID = 4624
 FAILED_EVENT_ID = 4625
+
+# Event schema version
+SCHEMA_VERSION = "1.0"
 
 
 def get_event_data_value(
     event_data: Any,
-    possible_names: tuple[str, ...]
-) -> str | None:
-    """Find a value in event_data, ignoring key case."""
+    possible_names: list[str]
+) -> Any:
+    """
+    Retrieve a value from event_data using case-insensitive key matching.
+    """
 
     if not isinstance(event_data, dict):
         return None
 
-    normalized_data = {
-        str(key).lower(): value
-        for key, value in event_data.items()
-    }
-
-    for name in possible_names:
-        value = normalized_data.get(name.lower())
-
-        if value is not None and str(value).strip():
-            return str(value).strip()
+    for possible_name in possible_names:
+        for key, value in event_data.items():
+            if key.lower() == possible_name.lower():
+                return value
 
     return None
 
 
-def normalize_timestamp(value: Any) -> str | None:
-    """Validate an ISO 8601 timestamp."""
+def normalize_timestamp(timestamp: Any) -> str | None:
+    """
+    Validate an ISO-format timestamp.
 
-    if not isinstance(value, str) or not value.strip():
+    Returns the original timestamp if valid, otherwise None.
+    """
+
+    if not isinstance(timestamp, str) or not timestamp.strip():
         return None
 
-    value = value.strip()
-
     try:
-        datetime.fromisoformat(value.replace("Z", "+00:00"))
-        return value
+        datetime.fromisoformat(
+            timestamp.replace("Z", "+00:00")
+        )
+        return timestamp
+
     except ValueError:
         return None
 
 
-def normalize_event(raw_event: dict) -> dict:
-    """Convert one raw event into a standardized event."""
+def normalize_event(raw_event: dict[str, Any]) -> dict[str, Any]:
+    """
+    Normalize one raw Windows security event.
+    """
 
     warnings = []
 
-    event_data = raw_event.get("event_data", {})
+    # --------------------------------------------------
+    # 1. Extract Event ID
+    # --------------------------------------------------
 
-    # Normalize Event ID
     try:
         event_id = int(raw_event.get("event_id"))
-    except (ValueError, TypeError):
+    except (TypeError, ValueError):
         event_id = None
         warnings.append("Missing or invalid event ID")
 
-    # Classify event using Windows Event ID
+    # --------------------------------------------------
+    # 2. Identify event type and category
+    # --------------------------------------------------
+
     if event_id == SUCCESS_EVENT_ID:
         event_type = "successful_login"
         event_category = "authentication"
@@ -74,22 +95,37 @@ def normalize_event(raw_event: dict) -> dict:
         event_type = "unknown"
         event_category = "unknown"
 
-    # Extract username
+    # --------------------------------------------------
+    # 3. Extract event data
+    # --------------------------------------------------
+
+    event_data = raw_event.get("event_data", {})
+
+    # --------------------------------------------------
+    # 4. Extract username
+    # --------------------------------------------------
+
+    # --------------------------------------------------
+# 4. Extract username
+# --------------------------------------------------
+
     username = raw_event.get("target_user")
 
-    if not username or str(username).strip() in ("", "-"):
+    # Treat empty values and "-" as unavailable.
+    if username in (None, "", "-"):
         username = get_event_data_value(
             event_data,
-            ("TargetUserName",)
+            ["TargetUserName"]
         )
 
-    if username and str(username).strip() != "-":
-        username = str(username).strip()
-    else:
+    if username in (None, "", "-"):
         username = None
         warnings.append("Username unavailable")
 
-    # Extract timestamp
+    # --------------------------------------------------
+    # 5. Extract and validate timestamp
+    # --------------------------------------------------
+
     timestamp = normalize_timestamp(
         raw_event.get("timestamp")
     )
@@ -97,26 +133,65 @@ def normalize_event(raw_event: dict) -> dict:
     if timestamp is None:
         warnings.append("Missing or invalid timestamp")
 
-    # Extract source IP
-    source_ip = raw_event.get("source_ip")
+    # --------------------------------------------------
+    # 6. Extract source IP
+    # --------------------------------------------------
 
-    if not source_ip or str(source_ip).strip() in ("", "-"):
-        source_ip = get_event_data_value(
+    source_ip = (
+        raw_event.get("source_ip")
+        or get_event_data_value(
             event_data,
-            ("IpAddress",)
+            ["IpAddress"]
         )
+    )
 
-    if source_ip and str(source_ip).strip() != "-":
-        source_ip = str(source_ip).strip()
-    else:
+    # Windows may use "-" when an IP is unavailable.
+    if source_ip == "-":
         source_ip = None
 
-    # Optional fields
+    # --------------------------------------------------
+    # 7. Extract additional event information
+    # --------------------------------------------------
+
     computer = raw_event.get("computer")
     provider = raw_event.get("provider")
-    logon_type = raw_event.get("logon_type")
+
+    logon_type = (
+        raw_event.get("logon_type")
+        or get_event_data_value(
+            event_data,
+            ["LogonType"]
+        )
+    )
+
+    # --------------------------------------------------
+    # 8. Day 4: Generate event identity
+    # --------------------------------------------------
+
+    event_uid = str(uuid.uuid4())
+
+    # Reuse the persistent device identity.
+    device_id = get_device_id()
+
+    # --------------------------------------------------
+    # 9. Determine parsing status
+    # --------------------------------------------------
+
+    parsing_status = (
+        "complete" if not warnings else "incomplete"
+    )
+
+    # --------------------------------------------------
+    # 10. Return normalized event
+    # --------------------------------------------------
 
     return {
+        # Day 4 fields
+        "event_uid": event_uid,
+        "schema_version": SCHEMA_VERSION,
+        "device_id": device_id,
+
+        # Existing Day 3 fields
         "event_id": event_id,
         "event_type": event_type,
         "event_category": event_category,
@@ -126,16 +201,21 @@ def normalize_event(raw_event: dict) -> dict:
         "computer": computer,
         "provider": provider,
         "logon_type": logon_type,
-        "raw_event_data": event_data,
-        "parsing_status": (
-            "complete" if not warnings else "incomplete"
-        ),
+        "raw_event_data": raw_event,
+        "parsing_status": parsing_status,
         "parsing_warnings": warnings
     }
 
 
-def normalize_events(raw_events: list) -> dict:
-    """Normalize multiple events and skip malformed entries."""
+def normalize_events(
+    raw_events: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """
+    Normalize multiple raw events.
+
+    Invalid non-dictionary events are skipped and recorded
+    in the errors list.
+    """
 
     normalized_events = []
     errors = []
@@ -149,16 +229,8 @@ def normalize_events(raw_events: list) -> dict:
             })
             continue
 
-        try:
-            normalized_events.append(
-                normalize_event(raw_event)
-            )
-
-        except Exception as error:
-            errors.append({
-                "index": index,
-                "error": str(error)
-            })
+        normalized_event = normalize_event(raw_event)
+        normalized_events.append(normalized_event)
 
     return {
         "events": normalized_events,
