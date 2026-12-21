@@ -10,6 +10,9 @@ from agent.collectors.windows_event_collector import (
 
 from agent.parsers.event_normalizer import normalize_events
 
+from agent.uploader.api_client import ensure_device_registered
+from agent.uploader.event_uploader import upload_events
+
 
 def main():
     # Initialize logger
@@ -102,6 +105,38 @@ def main():
                     f"Event Index {error['index']}: "
                     f"{error['error']}"
                 )
+
+        # Register device and upload normalized events
+        print("\n========== EVENT UPLOAD ==========")
+
+        if normalized_events:
+            try:
+                registration_result = ensure_device_registered()
+
+                logger.info(
+                    "Device registration status: %s",
+                    registration_result["message"]
+                )
+
+                print(registration_result["message"])
+
+                upload_result = upload_events(normalized_events)
+
+                logger.info(
+                    "Event upload response: %s",
+                    upload_result
+                )
+
+                print("Event upload completed.")
+                print(f"Backend Response: {upload_result}")
+
+            except (RuntimeError, ValueError) as error:
+                logger.error("Event upload failed: %s", error)
+                print(f"Event Upload Failed: {error}")
+
+        else:
+            logger.info("No normalized events available for upload.")
+            print("No events available for upload.")
 
     except WindowsEventCollectorError as error:
         logger.error("Security event collection failed: %s", error)
