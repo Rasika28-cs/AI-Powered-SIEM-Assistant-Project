@@ -31,3 +31,20 @@ htmlcov/
 
 # Local SIEM Agent identity
 agent/.device_id
+
+
+
+.env
+.test-device-key
+test-db.js
+test-register-db.js
+
+
+# Temporary backend API tests
+server/test-api-auth.js
+server/test-api-events.js
+server/test-api-register.js
+server/test-event-db.js
+
+# Temporary Python upload test
+agent/test_python_upload.py
